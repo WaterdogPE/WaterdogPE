@@ -21,6 +21,8 @@ import dev.waterdog.waterdogpe.player.ProxiedPlayer;
 import dev.waterdog.waterdogpe.transfer.TransferTestHarness;
 import dev.waterdog.waterdogpe.utils.config.proxy.ProxyConfig;
 import org.cloudburstmc.protocol.bedrock.data.ScoreInfo;
+import org.cloudburstmc.protocol.bedrock.data.sound.SoundAttachOptions;
+import org.cloudburstmc.protocol.bedrock.packet.PlaySoundPacket;
 import org.cloudburstmc.protocol.bedrock.packet.PlayerListPacket;
 import org.cloudburstmc.protocol.bedrock.packet.SetScorePacket;
 import org.cloudburstmc.protocol.bedrock.packet.SetScoreboardIdentityPacket;
@@ -31,6 +33,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
@@ -163,5 +166,26 @@ class EntityMapTest {
         this.entityMap.doRewrite(packet);
 
         assertEquals(PROXY_ENTITY_ID, packet.getEntries().get(0).getPlayerId());
+    }
+
+    @Test
+    void rewritesTheEntityASoundIsAttachedTo() {
+        PlaySoundPacket packet = new PlaySoundPacket();
+        packet.setSound("random.pop");
+        packet.setSoundAttachOptions(new SoundAttachOptions(DOWNSTREAM_ENTITY_ID));
+
+        this.entityMap.doRewrite(packet);
+
+        assertEquals(PROXY_ENTITY_ID, packet.getSoundAttachOptions().getEntityToAttachToRuntimeId());
+    }
+
+    @Test
+    void leavesUnattachedSoundsAlone() {
+        PlaySoundPacket packet = new PlaySoundPacket();
+        packet.setSound("random.pop");
+
+        this.entityMap.doRewrite(packet);
+
+        assertNull(packet.getSoundAttachOptions());
     }
 }
