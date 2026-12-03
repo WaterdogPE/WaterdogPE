@@ -25,6 +25,7 @@ import org.cloudburstmc.protocol.bedrock.data.entity.EntityDataMap;
 import org.cloudburstmc.protocol.bedrock.data.entity.EntityDataType;
 import org.cloudburstmc.protocol.bedrock.data.entity.EntityDataTypes;
 import org.cloudburstmc.protocol.bedrock.data.entity.EntityLinkData;
+import org.cloudburstmc.protocol.bedrock.data.sound.SoundAttachOptions;
 import org.cloudburstmc.protocol.bedrock.packet.*;
 import dev.waterdog.waterdogpe.network.protocol.rewrite.types.RewriteData;
 import dev.waterdog.waterdogpe.player.ProxiedPlayer;
@@ -428,6 +429,16 @@ public class EntityMap implements BedrockPacketHandler {
     @Override
     public PacketSignal handle(SetPassengerOfBlockPacket packet) {
         return data.rewriteUniqueEntityId(packet.getEntityUniqueId(), packet::setEntityUniqueId);
+    }
+
+    @Override
+    public PacketSignal handle(PlaySoundPacket packet) {
+        SoundAttachOptions attachOptions = packet.getSoundAttachOptions();
+        if (attachOptions == null) {
+            return PacketSignal.UNHANDLED;
+        }
+        return data.rewriteEntityId(attachOptions.getEntityToAttachToRuntimeId(),
+                id -> packet.setSoundAttachOptions(new SoundAttachOptions(id)));
     }
 
     private PacketSignal rewriteMetadata(EntityDataMap metadata) {
