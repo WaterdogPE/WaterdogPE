@@ -56,6 +56,8 @@ public class HandshakeEntry {
     }
 
     public LoginData buildData(BedrockServerSession session, ProxyServer proxy) {
+        OfflineIdentity.stabilize(this.clientData, this.xuid, this.xboxAuthed);
+
         // This is first event which exposes new player connecting to proxy.
         // The purpose is to change player's client data or set encryption keypair before joining first downstream.
         PreClientDataSetEvent event = new PreClientDataSetEvent(this.clientData, this.xuid, this.uuid, this.displayName, EncryptionUtils.createKeyPair(), session);
