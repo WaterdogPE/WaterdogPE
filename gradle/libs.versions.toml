@@ -3,8 +3,8 @@ protocol = "3.0.0.Beta15-20261129.211426-8"
 log4j = "2.25.4"
 jline = "3.30.6"
 netty = "4.1.135.Final"
-network = "2.0.0.CR6-20261030.131938-23"
-libdatachannel = "0.24.6.0-20261029.091642-10"
+network = "2.0.0.CR6-20261203.181844-28"
+libdatachannel = "0.24.6.0-20261201.112142-16"
 lombok = "1.18.30"
 
 [libraries]
