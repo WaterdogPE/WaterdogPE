@@ -32,12 +32,6 @@ import dev.waterdog.waterdogpe.player.ProxiedPlayer;
 import io.netty.channel.*;
 import io.netty.util.concurrent.Promise;
 import lombok.RequiredArgsConstructor;
-import org.cloudburstmc.netty.channel.raknet.RakChannel;
-import org.cloudburstmc.netty.channel.nethernet.NetherNetChannel;
-import org.cloudburstmc.netty.channel.nethernet.config.NetherChannelMetrics;
-import org.cloudburstmc.netty.channel.nethernet.config.NetherChannelOption;
-import org.cloudburstmc.netty.channel.raknet.config.RakChannelMetrics;
-import org.cloudburstmc.netty.channel.raknet.config.RakChannelOption;
 import org.cloudburstmc.protocol.bedrock.PacketDirection;
 import org.cloudburstmc.protocol.bedrock.netty.codec.compression.CompressionCodec;
 
@@ -60,23 +54,7 @@ public class ProxiedClientSessionInitializer extends ChannelInitializer<Channel>
         CompressionType compression = this.player.getProxy().getConfiguration().getCompression();
 
         channel.attr(PacketDirection.ATTRIBUTE).set(PacketDirection.SERVER_BOUND);
-
-        NetworkMetrics metrics = this.player.getProxy().getNetworkMetrics();
-        if (metrics != null) {
-            channel.attr(NetworkMetrics.ATTRIBUTE).set(metrics);
-        }
-
-        if (metrics != null && channel instanceof RakChannel) {
-            RakChannelMetrics rakMetrics = metrics.rakMetrics(NetworkMetrics.Leg.DOWNSTREAM);
-            if (rakMetrics != null) {
-                channel.config().setOption(RakChannelOption.RAK_METRICS, rakMetrics);
-            }
-        } else if (metrics != null && channel instanceof NetherNetChannel) {
-            NetherChannelMetrics netherMetrics = metrics.netherMetrics(NetworkMetrics.Leg.DOWNSTREAM);
-            if (netherMetrics != null) {
-                channel.config().setOption(NetherChannelOption.NETHER_METRICS, netherMetrics);
-            }
-        }
+        installMetrics(channel, this.player.getProxy().getNetworkMetrics(), NetworkMetrics.Leg.DOWNSTREAM);
 
         channel.pipeline()
                 .addLast(TransportFrameCodec.NAME, this.getFrameCodec())

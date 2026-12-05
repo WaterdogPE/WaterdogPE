@@ -15,7 +15,9 @@
 
 package dev.waterdog.waterdogpe.network;
 
+import io.netty.channel.Channel;
 import io.netty.util.AttributeKey;
+import org.cloudburstmc.netty.channel.TransportDisconnectReason;
 import org.cloudburstmc.netty.channel.nethernet.config.NetherChannelMetrics;
 import org.cloudburstmc.netty.channel.nethernet.config.NetherServerMetrics;
 import org.cloudburstmc.netty.channel.raknet.config.RakChannelMetrics;
@@ -178,5 +180,15 @@ public interface NetworkMetrics {
      * @param kind what went wrong
      */
     default void connectionError(ConnectionError kind) {
+    }
+
+    /**
+     * Called when the transport ends a connection, just before it closes. Connections the proxy closes
+     * itself report nothing.
+     * @param leg which side the connection is on
+     * @param channel the connection
+     * @param reason why the transport ended it
+     */
+    default void transportDisconnected(Leg leg, Channel channel, TransportDisconnectReason reason) {
     }
 }

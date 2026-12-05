@@ -26,8 +26,6 @@ import dev.waterdog.waterdogpe.network.protocol.ProtocolVersion;
 import dev.waterdog.waterdogpe.network.protocol.handler.upstream.LoginUpstreamHandler;
 import io.netty.channel.Channel;
 import io.netty.channel.ChannelHandler;
-import org.cloudburstmc.netty.channel.nethernet.config.NetherChannelMetrics;
-import org.cloudburstmc.netty.channel.nethernet.config.NetherChannelOption;
 import org.cloudburstmc.protocol.bedrock.BedrockPeer;
 import org.cloudburstmc.protocol.bedrock.PacketDirection;
 
@@ -53,16 +51,7 @@ public class NetherNetServerSessionInitializer extends ProxiedSessionInitializer
         // The security manager already saw this connection when its offer arrived, running it
         // again here would charge the connection throttle twice for one join.
         channel.attr(PacketDirection.ATTRIBUTE).set(PacketDirection.CLIENT_BOUND);
-
-        NetworkMetrics metrics = this.proxy.getNetworkMetrics();
-        if (metrics != null) {
-            channel.attr(NetworkMetrics.ATTRIBUTE).set(metrics);
-        }
-        // Mirrors the RakNet path, so peer and ICE state changes are recorded the same way losses are.
-        NetherChannelMetrics netherMetrics = metrics == null ? null : metrics.netherMetrics(NetworkMetrics.Leg.UPSTREAM);
-        if (netherMetrics != null) {
-            channel.config().setOption(NetherChannelOption.NETHER_METRICS, netherMetrics);
-        }
+        installMetrics(channel, this.proxy.getNetworkMetrics(), NetworkMetrics.Leg.UPSTREAM);
 
         super.initChannel(channel);
         if (this.outcomes != null) {

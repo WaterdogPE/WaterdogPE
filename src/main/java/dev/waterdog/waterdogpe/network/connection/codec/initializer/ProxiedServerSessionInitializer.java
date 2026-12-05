@@ -24,7 +24,6 @@ import dev.waterdog.waterdogpe.network.protocol.handler.upstream.LoginUpstreamHa
 import io.netty.channel.Channel;
 import org.cloudburstmc.netty.channel.raknet.RakChannel;
 import org.cloudburstmc.netty.channel.TransportDisconnectReason;
-import org.cloudburstmc.netty.channel.raknet.config.RakChannelMetrics;
 import org.cloudburstmc.netty.channel.raknet.config.RakChannelOption;
 import org.cloudburstmc.netty.handler.codec.raknet.common.RakSessionCodec;
 import org.cloudburstmc.protocol.bedrock.BedrockPeer;
@@ -45,15 +44,7 @@ public class ProxiedServerSessionInitializer extends ProxiedSessionInitializer<B
         }
 
         channel.attr(PacketDirection.ATTRIBUTE).set(PacketDirection.CLIENT_BOUND);
-
-        NetworkMetrics metrics = this.proxy.getNetworkMetrics();
-        if (metrics != null) {
-            channel.attr(NetworkMetrics.ATTRIBUTE).set(metrics);
-        }
-        RakChannelMetrics rakMetrics = metrics == null ? null : metrics.rakMetrics(NetworkMetrics.Leg.UPSTREAM);
-        if (rakMetrics != null) {
-            channel.config().setOption(RakChannelOption.RAK_METRICS, rakMetrics);
-        }
+        installMetrics(channel, this.proxy.getNetworkMetrics(), NetworkMetrics.Leg.UPSTREAM);
         channel.config().setOption(RakChannelOption.RAK_AUTO_FLUSH, false);
 
         super.initChannel(channel);

@@ -16,6 +16,7 @@
 package dev.waterdog.waterdogpe.network.connection.codec.initializer;
 
 import dev.waterdog.waterdogpe.ProxyServer;
+import dev.waterdog.waterdogpe.network.NetworkMetrics;
 import dev.waterdog.waterdogpe.network.connection.TransportProfile;
 import dev.waterdog.waterdogpe.network.connection.codec.batch.BedrockBatchDecoder;
 import dev.waterdog.waterdogpe.network.connection.codec.batch.BedrockBatchEncoder;
@@ -30,7 +31,14 @@ import dev.waterdog.waterdogpe.network.connection.codec.packet.BedrockPacketCode
 import dev.waterdog.waterdogpe.network.connection.peer.ProxiedBedrockPeer;
 import io.netty.channel.*;
 import lombok.AllArgsConstructor;
+import lombok.RequiredArgsConstructor;
 import lombok.extern.log4j.Log4j2;
+import org.cloudburstmc.netty.channel.TransportDisconnectReason;
+import org.cloudburstmc.netty.channel.nethernet.NetherNetChannel;
+import org.cloudburstmc.netty.channel.nethernet.config.NetherChannelMetrics;
+import org.cloudburstmc.netty.channel.nethernet.config.NetherChannelOption;
+import org.cloudburstmc.netty.channel.raknet.RakChannel;
+import org.cloudburstmc.netty.channel.raknet.config.RakChannelMetrics;
 import org.cloudburstmc.netty.channel.raknet.config.RakChannelOption;
 import org.cloudburstmc.protocol.bedrock.BedrockPeer;
 import org.cloudburstmc.protocol.bedrock.BedrockSession;
@@ -122,6 +130,46 @@ public abstract class ProxiedSessionInitializer<T extends BedrockSession> extend
             return NOOP_STRATEGY;
         } else {
             throw new UnsupportedOperationException("Unsupported compression algorithm: " + algorithm + " Maybe you want to use CompressionStrategy instead?");
+        }
+    }
+
+    /**
+     * Hands a connection the metrics for its leg, including why its transport ends it. Does nothing
+     * without metrics.
+     */
+    public static void installMetrics(Channel channel, NetworkMetrics metrics, NetworkMetrics.Leg leg) {
+        if (metrics == null) {
+            return;
+        }
+        channel.attr(NetworkMetrics.ATTRIBUTE).set(metrics);
+        if (channel instanceof RakChannel) {
+            RakChannelMetrics rakMetrics = metrics.rakMetrics(leg);
+            if (rakMetrics != null) {
+                channel.config().setOption(RakChannelOption.RAK_METRICS, rakMetrics);
+            }
+        } else if (channel instanceof NetherNetChannel) {
+            NetherChannelMetrics netherMetrics = metrics.netherMetrics(leg);
+            if (netherMetrics != null) {
+                channel.config().setOption(NetherChannelOption.NETHER_METRICS, netherMetrics);
+            }
+        }
+        // First, so no handler can swallow the reason before it is counted
+        channel.pipeline().addFirst(DisconnectReasonRecorder.NAME, new DisconnectReasonRecorder(metrics, leg));
+    }
+
+    @RequiredArgsConstructor
+    private static class DisconnectReasonRecorder extends ChannelInboundHandlerAdapter {
+        static final String NAME = "disconnect-reason-recorder";
+
+        private final NetworkMetrics metrics;
+        private final NetworkMetrics.Leg leg;
+
+        @Override
+        public void userEventTriggered(ChannelHandlerContext ctx, Object event) {
+            if (event instanceof TransportDisconnectReason reason) {
+                this.metrics.transportDisconnected(this.leg, ctx.channel(), reason);
+            }
+            ctx.fireUserEventTriggered(event);
         }
     }
 }
