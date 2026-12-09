@@ -17,15 +17,14 @@ package dev.waterdog.waterdogpe.utils;
 
 import lombok.Builder;
 
+import io.netty.util.concurrent.FastThreadLocalThread;
+
 import java.util.Locale;
-import java.util.concurrent.Executors;
 import java.util.concurrent.ThreadFactory;
 import java.util.concurrent.atomic.AtomicInteger;
 
 @Builder
 public final class ThreadFactoryBuilder implements ThreadFactory {
-    private static final ThreadFactory backingFactory = Executors.defaultThreadFactory();
-
     private final AtomicInteger count = new AtomicInteger(0);
     private final boolean daemon;
     private final String format;
@@ -39,7 +38,9 @@ public final class ThreadFactoryBuilder implements ThreadFactory {
 
     @Override
     public Thread newThread(Runnable runnable) {
-        Thread thread = backingFactory.newThread(runnable);
+        // FastThreadLocalThread lets netty's InternalThreadLocalMap take its fast path on event loop
+        // threads; a plain Thread goes through ThreadLocal on every buffer and recycler access.
+        Thread thread = new FastThreadLocalThread(runnable);
 
         if (format != null) {
             thread.setName(format(format, count.getAndIncrement()));
