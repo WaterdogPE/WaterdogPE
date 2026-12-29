@@ -19,6 +19,7 @@ import dev.waterdog.waterdogpe.ProxyServer;
 import dev.waterdog.waterdogpe.WaterdogPE;
 import dev.waterdog.waterdogpe.event.defaults.IncompatibleProtocolEvent;
 import dev.waterdog.waterdogpe.event.defaults.PlayerAuthenticatedEvent;
+import dev.waterdog.waterdogpe.event.defaults.UnauthenticatedLoginEvent;
 import dev.waterdog.waterdogpe.network.connection.codec.compression.CompressionType;
 import dev.waterdog.waterdogpe.network.connection.peer.BedrockServerSession;
 import dev.waterdog.waterdogpe.network.protocol.ProtocolVersion;
@@ -99,6 +100,23 @@ public class LoginUpstreamHandler implements BedrockPacketHandler {
         if (this.session.isConnected()) {
             this.session.disconnect(Objects.requireNonNullElse(message, "Login Failed"));
         }
+    }
+
+    private void refuseUnauthenticated(HandshakeEntry handshakeEntry) {
+        this.onLoginFailed(handshakeEntry, null, "disconnectionScreen.notAuthenticated");
+        this.proxy.getLogger().info("[{}|{}] <-> Upstream has disconnected due to failed XBOX authentication!", this.session.getSocketAddress(), handshakeEntry.getDisplayName());
+    }
+
+    private boolean isApprovedByPlugin(HandshakeEntry handshakeEntry) {
+        UnauthenticatedLoginEvent event = new UnauthenticatedLoginEvent(handshakeEntry, this.session, (InetSocketAddress) this.session.getSocketAddress());
+        this.proxy.getEventManager().callEvent(event);
+        if (!event.isApproved()) {
+            return false;
+        }
+        // Only a login Xbox Live signed carries these to the servers behind the proxy.
+        handshakeEntry.getClientData().remove("Waterdog_Auth");
+        handshakeEntry.getClientData().remove("Waterdog_MID");
+        return true;
     }
 
     private boolean attemptLogin() {
@@ -193,9 +211,11 @@ public class LoginUpstreamHandler implements BedrockPacketHandler {
                     packet.getAuthPayload().getClass().getSimpleName(), packet.getAuthPayload().getAuthType());
 
             handshakeEntry = HandshakeUtils.processHandshake(this.session, packet, protocol, strictAuth);
-            if (!handshakeEntry.isXboxAuthed() && strictAuth) {
-                this.onLoginFailed(handshakeEntry, null, "disconnectionScreen.notAuthenticated");
-                this.proxy.getLogger().info("[{}|{}] <-> Upstream has disconnected due to failed XBOX authentication!", this.session.getSocketAddress(), handshakeEntry.getDisplayName());
+            // Online mode refuses a login Xbox Live did not sign unless a plugin approves it, below. Client data the
+            // login's own key did not sign cannot be approved.
+            boolean needsApproval = !handshakeEntry.isXboxAuthed() && strictAuth;
+            if (needsApproval && !handshakeEntry.isClientDataSigned()) {
+                this.refuseUnauthenticated(handshakeEntry);
                 return PacketSignal.HANDLED;
             }
 
@@ -224,6 +244,11 @@ public class LoginUpstreamHandler implements BedrockPacketHandler {
                 ProtocolVersion.MINECRAFT_PE_1_26_44.getMinecraftVersion().equals(handshakeEntry.getClientData().get("GameVersion").getAsString())) {
                 handshakeEntry.setProtocol(protocol = ProtocolVersion.MINECRAFT_PE_1_26_44);
                 this.session.getPeer().setProtocol(protocol);
+            }
+
+            if (needsApproval && !this.isApprovedByPlugin(handshakeEntry)) {
+                this.refuseUnauthenticated(handshakeEntry);
+                return PacketSignal.HANDLED;
             }
 
             this.proxy.getLogger().info("[{}|{}] <-> Upstream has connected (protocol={} version={})", this.session.getSocketAddress(), handshakeEntry.getDisplayName(),

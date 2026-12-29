@@ -40,6 +40,9 @@ public class HandshakeEntry {
     private final boolean xboxAuthed;
     @Setter
     private ProtocolVersion protocol;
+    /** Whether the identity key of the login signed its client data. */
+    @Setter
+    private boolean clientDataSigned;
     private final boolean shouldSendCertificateChain;
     /** The credentials exactly as the client sent them, kept for chain forwarding. */
 

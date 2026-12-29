@@ -100,6 +100,7 @@ public class EventHandler {
                 try {
                     eventHandler.accept(event);
                 } catch (Throwable t) {
+                    event.onHandlerFailure(t);
                     // One broken plugin handler must not break the caller or the remaining handlers.
                     MainLogger.getLogger().error("Exception was thrown in " + event.getClass().getSimpleName() + " handler", t);
                 }

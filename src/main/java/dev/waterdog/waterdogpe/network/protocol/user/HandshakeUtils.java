@@ -142,7 +142,8 @@ public class HandshakeUtils {
 
         SignedJWT clientDataJwt = SignedJWT.parse(packet.getClientJwt());
         JsonObject clientData = HandshakeUtils.parseClientData(clientDataJwt, xuid, session);
-        if (!verifyJwt(clientDataJwt, identityPublicKey) && strict) {
+        boolean clientDataSigned = verifyJwt(clientDataJwt, identityPublicKey);
+        if (!clientDataSigned && strict) {
             xboxAuth = false;
         }
         String displayName;
@@ -165,9 +166,11 @@ public class HandshakeUtils {
         }
         // Before 1.26.20, client sends CertificateChainPayload in LoginPacket instead of TokenPayload
         // We are trying to replicate that behavior.
-        return new HandshakeEntry(identityPublicKey, clientData, xuid, uuid, displayName, minecraftId, xboxAuth, protocol,
+        HandshakeEntry entry = new HandshakeEntry(identityPublicKey, clientData, xuid, uuid, displayName, minecraftId, xboxAuth, protocol,
                 packet.getAuthPayload() instanceof CertificateChainPayload ||
                     protocol.isBefore(ProtocolVersion.MINECRAFT_PE_1_26_20));
+        entry.setClientDataSigned(clientDataSigned);
+        return entry;
     }
 
     public static JsonObject parseClientData(JWSObject clientJwt, String xuid, BedrockSession session) {
