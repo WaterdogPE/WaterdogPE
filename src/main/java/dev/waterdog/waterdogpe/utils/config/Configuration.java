@@ -104,7 +104,7 @@ public abstract class Configuration {
     }
 
     public void remove(String key) {
-        LastMap lastMap = this.getLastMap(key);
+        LastMap lastMap = this.getLastMap(key, false);
 
         if (lastMap == null) return;
 
@@ -112,7 +112,7 @@ public abstract class Configuration {
     }
 
     public void set(String key, Object value) {
-        LastMap lastMap = this.getLastMap(key);
+        LastMap lastMap = this.getLastMap(key, true);
 
         if (lastMap == null) return;
 
@@ -120,28 +120,26 @@ public abstract class Configuration {
     }
 
     @SuppressWarnings("unchecked")
-    private LastMap getLastMap(String key) {
+    private LastMap getLastMap(String key, boolean createParents) {
         if (key == null || key.isEmpty()) return null;
+        if (this.values.containsKey(key)) return new LastMap(key, this.values);
 
         Map<String, Object> values = this.values;
         String[] keys = key.split("\\.");
-        String currentKey = null;
+        if (keys.length == 0) return null;
 
-        for (int i = 0; i < keys.length; i++) {
-            currentKey = keys[i];
-
-            if (i + 1 < keys.length && values.get(currentKey) == null) {
-                values.put(currentKey, new LinkedHashMap<>());
+        for (int i = 0; i < keys.length - 1; i++) {
+            Object child = values.get(keys[i]);
+            if (child == null && createParents) {
+                child = new LinkedHashMap<>();
+                values.put(keys[i], child);
             }
 
-            if (!(values.get(currentKey) instanceof Map)) {
-                break;
-            }
-
-            values = (Map<String, Object>) values.get(currentKey);
+            if (!(child instanceof Map)) return null;
+            values = (Map<String, Object>) child;
         }
 
-        return new LastMap(currentKey, values);
+        return new LastMap(keys[keys.length - 1], values);
     }
 
     public Object get(String key) {
