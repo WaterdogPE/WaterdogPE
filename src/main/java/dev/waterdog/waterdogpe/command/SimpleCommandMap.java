@@ -69,9 +69,7 @@ public class SimpleCommandMap implements CommandMap {
         Command command = this.commandsMap.remove(name.toLowerCase());
         if (command == null) return false;
 
-        for (String alias : command.getAliases()) {
-            this.aliasesMap.remove(alias.toLowerCase());
-        }
+        this.aliasesMap.values().removeIf(target -> target == command);
         return true;
     }
 
