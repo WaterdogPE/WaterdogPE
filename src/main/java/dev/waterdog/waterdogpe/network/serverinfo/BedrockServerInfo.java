@@ -25,6 +25,7 @@ import dev.waterdog.waterdogpe.network.protocol.ProtocolVersion;
 import dev.waterdog.waterdogpe.player.ProxiedPlayer;
 import dev.waterdog.waterdogpe.utils.config.proxy.NetworkSettings;
 import io.netty.bootstrap.Bootstrap;
+import io.netty.channel.Channel;
 import io.netty.channel.*;
 import io.netty.util.concurrent.Future;
 import io.netty.util.concurrent.Promise;
@@ -64,8 +65,9 @@ public class BedrockServerInfo extends ServerInfo {
         ProtocolVersion version = player.getProtocol();
         NetworkSettings networkSettings = player.getProxy().getNetworkSettings();
 
-        // Just pick EventLoop here, and we can use it for our promise too
-        EventLoop eventLoop = player.getProxy().getWorkerEventLoopGroup().next();
+        // Run the downstream channel on the player's upstream event loop when it can host it, so packets
+        // relayed between the two legs stay on one thread instead of being handed across event loops.
+        EventLoop eventLoop = downstreamEventLoop(player);
         Promise<ClientConnection> promise = eventLoop.newPromise();
         InetSocketAddress remoteAddress = serverInfo.getResolvedAddress();
         Bootstrap bootstrap = new Bootstrap()
@@ -147,5 +149,19 @@ public class BedrockServerInfo extends ServerInfo {
                     }
                 });
         return promise;
+    }
+
+    private static EventLoop downstreamEventLoop(ProxiedPlayer player) {
+        EventLoop worker = player.getProxy().getWorkerEventLoopGroup().next();
+        try {
+            Channel upstream = player.getConnection().getPeer().getChannel();
+            EventLoop loop = upstream == null ? null : upstream.eventLoop();
+            if (loop != null && loop.getClass() == worker.getClass() && !loop.isShuttingDown()) {
+                return loop;
+            }
+        } catch (RuntimeException ignored) {
+            // fall back to a worker loop
+        }
+        return worker;
     }
 }
