@@ -58,6 +58,13 @@ public abstract class Event {
         this.cancelled = true;
     }
 
+    /**
+     * A handler of this event threw. The other handlers still run; an event that decides something a failure must not
+     * decide by accident overrides this.
+     */
+    protected void onHandlerFailure(Throwable failure) {
+    }
+
     public void addCompletableFuture(CompletableFuture<Void> future) {
         Preconditions.checkArgument(this.isCompletable(), "Can not add complete future to event which is not @CompletableEvent or @AsyncEvent!");
         this.completableFuture.add(future);
