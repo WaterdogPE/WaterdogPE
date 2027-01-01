@@ -46,10 +46,14 @@ public abstract class Configuration {
     }
 
     public Configuration(File saveFile, InputStream inputStream) {
+        if (saveFile == null && inputStream == null) {
+            MainLogger.getLogger().error("Unable to initialize Config: saveFile and inputStream cannot both be null", new NullPointerException("saveFile and inputStream are both null"));
+        }
+
         this.file = saveFile;
 
         try {
-            if (!this.file.exists()) {
+            if (saveFile != null && !this.file.exists()) {
                 this.save();
             }
 
